@@ -1,0 +1,245 @@
+@Host = http://localhost:5189
+
+# Kaks tokenit: käivita P1 (admin) ja P2 (kasutaja), kopeeri vastusest "value" (ilma jutumärkideta)
+# vastavasse ritta ja salvesta fail. Tokenid kehtivad 60 minutit.
+@adminToken = PASTE_ADMIN_TOKEN_HERE
+@userToken = PASTE_USER_TOKEN_HERE
+
+# Id-d (MatchId, PredictionId, TournamentId) vaata päringute vastustest ja pane siia/päringutesse.
+
+############################################################
+### 0. SISSELOGIMINE JA REGISTREERIMINE (ei vaja tokenit)
+############################################################
+
+### P1. admin logib sisse
+POST {{Host}}/api/Authentication/authenticate
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Admin123!" }
+
+### P2. kasutaja logib sisse
+POST {{Host}}/api/Authentication/authenticate
+Content-Type: application/json
+
+{ "userName": "kasutaja", "password": "Kasutaja123!" }
+
+### R1. OK: registreeru uueks kasutajaks (200 ja uue kasutaja id)
+POST {{Host}}/api/Authentication/register
+Content-Type: application/json
+
+{ "username": "uus_fann", "password": "salasona123" }
+
+### R2. VIGA: sama kasutajanimi uuesti (400, ka suurtähtedega)
+POST {{Host}}/api/Authentication/register
+Content-Type: application/json
+
+{ "username": "UUS_FANN", "password": "salasona123" }
+
+### R3. VIGA: liiga lühike parool / parool = nimi / tühi nimi (400)
+POST {{Host}}/api/Authentication/register
+Content-Type: application/json
+
+{ "username": "", "password": "123" }
+
+### R4. VIGA: parool on sama mis kasutajanimi
+POST {{Host}}/api/Authentication/register
+Content-Type: application/json
+
+{ "username": "mingi_nimi", "password": "mingi_nimi" }
+
+### R5. OK: uus kasutaja logib sisse
+POST {{Host}}/api/Authentication/authenticate
+Content-Type: application/json
+
+{ "userName": "uus_fann", "password": "salasona123" }
+
+############################################################
+### 1. ILMA TOKENITA JA ADMINI-ALA (kaitse)
+############################################################
+
+### K1. VIGA: lõppkasutaja päring ilma tokenita -> 401
+GET {{Host}}/api/Public/MyProfile
+
+### K2. VIGA: tavakasutaja ei pääse admini alale -> 403 Forbidden
+GET {{Host}}/api/Teams/list/1/10
+Authorization: Bearer {{userToken}}
+
+### K3. OK: admin pääseb admini alale -> 200
+GET {{Host}}/api/Teams/list/1/10
+Authorization: Bearer {{adminToken}}
+
+############################################################
+### 2. MINU KONTO
+############################################################
+
+### A1. OK: minu profiil (kasutaja) -> username kasutaja, isAdmin false
+GET {{Host}}/api/Public/MyProfile
+Authorization: Bearer {{userToken}}
+
+### A2. OK: minu profiil (admin) -> username admin, isAdmin true
+GET {{Host}}/api/Public/MyProfile
+Authorization: Bearer {{adminToken}}
+
+### A3. VIGA: vale vana parool -> 400 "Current password is incorrect."
+POST {{Host}}/api/Public/ChangePassword
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "currentPassword": "vale", "newPassword": "UusParool123" }
+
+### A4. VIGA: uus parool liiga lühike / sama mis vana -> 400
+POST {{Host}}/api/Public/ChangePassword
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "currentPassword": "Kasutaja123!", "newPassword": "123" }
+
+### A5. VIGA: kasutajanimi on juba võetud (admin) -> 400
+POST {{Host}}/api/Public/ChangeUsername
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "newUsername": "ADMIN" }
+
+### A6. OK (valikuline, muudab andmeid!): vaheta parool ja vaheta tagasi
+POST {{Host}}/api/Public/ChangePassword
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "currentPassword": "Kasutaja123!", "newPassword": "UusParool123" }
+
+### A7. OK: pane vana parool tagasi
+POST {{Host}}/api/Public/ChangePassword
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "currentPassword": "UusParool123", "newPassword": "Kasutaja123!" }
+
+############################################################
+### 3. AVALIK INFO
+############################################################
+
+### B1. OK: turniirid
+GET {{Host}}/api/Public/Tournaments?page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+### B2. OK: tulevased mängud (neile saab ennustada) - vaata MatchId ja myPredictionId
+GET {{Host}}/api/Public/UpcomingMatches?page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+### B3. OK: tulevased mängud ühes turniiris
+GET {{Host}}/api/Public/UpcomingMatches?tournamentId=1
+Authorization: Bearer {{userToken}}
+
+### B4. VIGA: page = 0, pageSize = 500 -> 400
+GET {{Host}}/api/Public/UpcomingMatches?page=0&pageSize=500
+Authorization: Bearer {{userToken}}
+
+### B5. OK: ühe mängu andmed (pane õige id)
+GET {{Host}}/api/Public/MatchDetails?id=1
+Authorization: Bearer {{userToken}}
+
+### B6. 404: olematu mäng
+GET {{Host}}/api/Public/MatchDetails?id=99999
+Authorization: Bearer {{userToken}}
+
+### B7. OK: edetabel (turniir 1), isMe=true on minu rida
+GET {{Host}}/api/Public/Leaderboard?tournamentId=1&page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+############################################################
+### 4. MINU ENNUSTUSED - kasutaja (kasutaja)
+############################################################
+# Asenda MatchId tulevase mängu id-ga (B2 vastusest). Seed teeb adminile ENNUSTUSE esimesele
+# tulevasele mängule, kasutajal pole veel ühtegi.
+
+### E1. OK: ennusta mängu (200 ja ennustuse id). Pane see id allolevatesse päringutesse.
+POST {{Host}}/api/Public/PredictMatch
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "matchId": 1, "team1Score": 3, "team2Score": 0 }
+
+### E2. VIGA: sama mängu uuesti ennustada -> 400 "You have already predicted this match..."
+POST {{Host}}/api/Public/PredictMatch
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "matchId": 1, "team1Score": 1, "team2Score": 1 }
+
+### E3. VIGA: ebareaalne skoor (-1 ja 99) -> 400
+POST {{Host}}/api/Public/PredictMatch
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "matchId": 1, "team1Score": -1, "team2Score": 99 }
+
+### E4. VIGA: olematu mäng -> 400 "Match not found."
+POST {{Host}}/api/Public/PredictMatch
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "matchId": 99999, "team1Score": 1, "team2Score": 0 }
+
+### E5. VIGA: juba alanud/lõppenud mäng (vana seedmäng) -> 400 "Predictions are closed..."
+POST {{Host}}/api/Public/PredictMatch
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "matchId": 1, "team1Score": 1, "team2Score": 0 }
+# NB: kui MatchId=1 on sinu baasis tulevane mäng, kasuta siin mõne vana mängu id-d (vaata admin: GET /api/Matches/list/1/10)
+
+### E6. OK: minu ennustused (ainult minu omad, mitte admini oma)
+GET {{Host}}/api/Public/MyPredictions?page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+### E7. OK: muuda oma ennustust (pane oma PredictionId)
+POST {{Host}}/api/Public/ChangeMyPrediction
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "predictionId": 1, "team1Score": 2, "team2Score": 2 }
+
+### E8. OK: minu ennustuste ajalugu (alanud mängud, tegelik tulemus ja punktid)
+GET {{Host}}/api/Public/MyPredictionHistory?page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+############################################################
+### 5. TEISE KASUTAJA ANDMED (punkt 10) - kasutaja proovib admini ennustust
+############################################################
+# 1) Käivita admin: GET MyPredictions (X1) ja kirjuta üles admini PredictionId.
+# 2) Pane see id allolevatesse päringutesse. Kasutaja tokeniga PEAB tulema 400 "Prediction not found."
+
+### X1. admin: minu ennustused (siit saad admini PredictionId)
+GET {{Host}}/api/Public/MyPredictions?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### X2. VIGA: kasutaja püüab muuta ADMINI ennustust -> 400 "Prediction not found."
+POST {{Host}}/api/Public/ChangeMyPrediction
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{ "predictionId": 99, "team1Score": 9, "team2Score": 9 }
+
+### X3. VIGA: kasutaja püüab tühistada ADMINI ennustust -> 400 "Prediction not found."
+DELETE {{Host}}/api/Public/CancelMyPrediction?predictionId=99
+Authorization: Bearer {{userToken}}
+
+### X4. kontroll: admini ennustus on muutmata (skoor ikka 2:1)
+GET {{Host}}/api/Public/MyPredictions?page=1&pageSize=10
+Authorization: Bearer {{adminToken}}
+
+### X5. OK: admin muudab OMA ennustust (pane admini PredictionId)
+POST {{Host}}/api/Public/ChangeMyPrediction
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{ "predictionId": 99, "team1Score": 1, "team2Score": 0 }
+
+### X6. OK: kasutaja tühistab OMA ennustuse (pane kasutaja PredictionId, mille E1 andis)
+DELETE {{Host}}/api/Public/CancelMyPrediction?predictionId=1
+Authorization: Bearer {{userToken}}
+
+### X7. VIGA: sama ennustuse tühistamine uuesti -> 400 "Prediction not found."
+DELETE {{Host}}/api/Public/CancelMyPrediction?predictionId=1
+Authorization: Bearer {{userToken}}

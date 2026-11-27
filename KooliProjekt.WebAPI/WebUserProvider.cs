@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using System.Security.Claims;
 using KooliProjekt.Application.Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -16,16 +16,23 @@ namespace KooliProjekt.WebAPI
 
         public int? UserId()
         {
-            var claim = _httpContextAccessor.HttpContext.User.Claims
-                .Where(claim => claim.Type == ClaimTypes.NameIdentifier)
-                .FirstOrDefault();
-
-            if(claim == null)
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null)
             {
                 return null;
             }
 
-            return int.Parse(claim.Value);
+            // JWT-s võib id claim olla kas tõlgitud (NameIdentifier) või algse lühinimega (nameid)
+            var claim = user.Claims
+                .Where(c => c.Type == ClaimTypes.NameIdentifier || c.Type == "nameid")
+                .FirstOrDefault();
+
+            if (claim == null || !int.TryParse(claim.Value, out var id))
+            {
+                return null;
+            }
+
+            return id;
         }
     }
 }

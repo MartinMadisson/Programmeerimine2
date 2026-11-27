@@ -1,8 +1,11 @@
 @Host = http://localhost:5189
 # Kui Swagger avaneb mõnel muul pordil (vaata brauseri aadressi), muuda see number siin ära.
 
-# TOKEN: käivita A1 (admin) või A2 (kasutaja), kopeeri vastusest "value" välja sisu
-# (ilma jutumärkideta) siia rea lõppu ja salvesta fail. Token kehtib 60 minutit.
+# TOKEN: käivita A1 (admin), kopeeri vastusest "value" välja sisu (ilma jutumärkideta)
+# siia rea lõppu ja salvesta fail. Token kehtib 60 minutit.
+# NB! Alates 27.11 on haldus-kontrollerid (Teams, Matches, Users jne) ainult ADMINILE:
+# tavakasutaja (kasutaja) tokeniga tuleb nendele 403 Forbidden. Lõppkasutaja päringud on
+# failis KooliProjekt.WebAPI.Public.http
 @token = PASTE_TOKEN_HERE
 @TeamId = 1
 

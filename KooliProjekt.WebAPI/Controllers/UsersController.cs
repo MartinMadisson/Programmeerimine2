@@ -4,7 +4,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 namespace KooliProjekt.WebAPI.Controllers
 {
-    public class UsersController : ApiControllerBase
+    public class UsersController : AdminApiControllerBase
     {
         private readonly IMediator _mediator;
         public UsersController(IMediator mediator) { _mediator = mediator; }

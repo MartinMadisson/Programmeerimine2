@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 namespace KooliProjekt.WebAPI.Controllers
 {
-    public class TeamsController : ApiControllerBase
+    public class TeamsController : AdminApiControllerBase
     {
         private readonly IMediator _mediator;
         public TeamsController(IMediator mediator) { _mediator = mediator; }

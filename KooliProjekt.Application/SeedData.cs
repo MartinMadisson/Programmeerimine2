@@ -233,6 +233,7 @@ namespace KooliProjekt.Application.Data
             }
 
             EnsureLoginUsers(context);
+            EnsurePublicDemoData(context);
         }
 
         // Ülesanded 12-14: tagab, et andmebaasis on sisselogimiseks kaks kasutajat
@@ -281,6 +282,76 @@ namespace KooliProjekt.Application.Data
                     password = PasswordHelper.Hash("Kasutaja123!"),
                     IsAdmin = false
                 });
+            }
+
+            context.SaveChanges();
+        }
+
+        // 27.11 Public API demo-andmed: tulevased mängud (neile saab ennustada),
+        // admini üks ennustus (teise kasutaja andmete kaitse testimiseks) ja edetabeli read
+        private static void EnsurePublicDemoData(ApplicationDbContext context)
+        {
+            var now = DateTime.Now;
+            var tournament = context.Tournaments.OrderBy(t => t.Id).FirstOrDefault();
+            var teams = context.Teams.OrderBy(t => t.Id).Take(8).ToList();
+
+            if (tournament == null || teams.Count < 2)
+            {
+                return;
+            }
+
+            if (!context.Matches.Any(m => m.Date > now))
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    context.Matches.Add(new Match
+                    {
+                        Date = now.Date.AddDays(3 + i).AddHours(18),
+                        TournamentId = tournament.Id,
+                        Teamt1Id = teams[i % teams.Count].Id,
+                        Team2Id = teams[(i + 1) % teams.Count].Id,
+                        Team1Score = 0,
+                        Team2Score = 0,
+                        RoundId = 1
+                    });
+                }
+
+                context.SaveChanges();
+
+                var admin = context.Users.FirstOrDefault(u => u.username == "admin");
+                var firstMatch = context.Matches
+                    .Where(m => m.Date > now)
+                    .OrderBy(m => m.Date)
+                    .FirstOrDefault();
+
+                if (admin != null && firstMatch != null &&
+                    !context.Predictions.Any(p => p.MatchId == firstMatch.Id && p.UserId == admin.id))
+                {
+                    context.Predictions.Add(new Prediction
+                    {
+                        MatchId = firstMatch.Id,
+                        UserId = admin.id,
+                        Team1Score = 2,
+                        Team2Score = 1,
+                        Points = 0
+                    });
+
+                    context.SaveChanges();
+                }
+            }
+
+            var adminUser = context.Users.FirstOrDefault(u => u.username == "admin");
+            if (adminUser != null &&
+                !context.Scoreboards.Any(s => s.UserId == adminUser.id && s.TournamentId == tournament.Id))
+            {
+                context.Scoreboards.Add(new Scoreboard { UserId = adminUser.id, TournamentId = tournament.Id, Score = 12 });
+            }
+
+            var normalUser = context.Users.FirstOrDefault(u => u.username == "kasutaja");
+            if (normalUser != null &&
+                !context.Scoreboards.Any(s => s.UserId == normalUser.id && s.TournamentId == tournament.Id))
+            {
+                context.Scoreboards.Add(new Scoreboard { UserId = normalUser.id, TournamentId = tournament.Id, Score = 7 });
             }
 
             context.SaveChanges();
