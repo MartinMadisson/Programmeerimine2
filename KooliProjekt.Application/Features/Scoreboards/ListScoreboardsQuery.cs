@@ -8,5 +8,13 @@ namespace KooliProjekt.Application.Features.Scoreboards
     {
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+
+        public int? TournamentId { get; set; }
+        public int? UserId { get; set; }
+
+        public int? ScoreFrom { get; set; }
+        public int? ScoreTo { get; set; }
+
+        public bool? HasScore { get; set; }
     }
 }

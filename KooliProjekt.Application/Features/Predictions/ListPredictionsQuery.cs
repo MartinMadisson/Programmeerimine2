@@ -8,5 +8,13 @@ namespace KooliProjekt.Application.Features.Predictions
     {
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+
+        public int? MatchId { get; set; }
+        public int? UserId { get; set; }
+
+        public int? PointsFrom { get; set; }
+        public int? PointsTo { get; set; }
+
+        public bool? HasPoints { get; set; }
     }
 }

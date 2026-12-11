@@ -20,8 +20,23 @@ namespace KooliProjekt.Application.Features.Public
         public async Task<OperationResult<PagedResult<PublicTournamentDto>>> Handle(TournamentsQuery request, CancellationToken cancellationToken)
         {
             var result = new OperationResult<PagedResult<PublicTournamentDto>>();
+            result.Value = PagedResult<PublicTournamentDto>.Empty(request.PageSize);
 
-            result.Value = await _dbContext.Tournaments
+            // Nimi on andmebaasis kuni 100 märki
+            if (request.Name?.Trim().Length > 100)
+            {
+                return result;
+            }
+
+            var query = _dbContext.Tournaments.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.Name))
+            {
+                var name = request.Name.Trim();
+                query = query.Where(t => t.Name.Contains(name));
+            }
+
+            result.Value = await query
                 .OrderBy(t => t.Name)
                 .Select(t => new PublicTournamentDto { Id = t.Id, Name = t.Name })
                 .GetPagedAsync(request.Page, request.PageSize);

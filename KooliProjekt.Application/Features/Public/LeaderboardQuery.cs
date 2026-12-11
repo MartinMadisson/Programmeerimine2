@@ -10,5 +10,7 @@ namespace KooliProjekt.Application.Features.Public
         public int TournamentId { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+
+        public int? ScoreFrom { get; set; }
     }
 }

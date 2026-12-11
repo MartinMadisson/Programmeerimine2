@@ -32,10 +32,17 @@ namespace KooliProjekt.Application.Features.Public
             var myId = userId.Value;
 
             var tournamentId = request.TournamentId;
+            var scoreboards = _dbContext.Scoreboards.Where(s => s.TournamentId == tournamentId);
 
-            var query = from s in _dbContext.Scoreboards
+            // Edetabel on skoori järgi kahanevalt, seega see filter jätab alles tabeli tipu ja kohad jäävad õigeks
+            if (request.ScoreFrom.HasValue)
+            {
+                var scoreFrom = request.ScoreFrom.Value;
+                scoreboards = scoreboards.Where(s => s.Score >= scoreFrom);
+            }
+
+            var query = from s in scoreboards
                         join u in _dbContext.Users on s.UserId equals u.id
-                        where s.TournamentId == tournamentId
                         orderby s.Score descending, u.username
                         select new PublicLeaderboardItemDto
                         {

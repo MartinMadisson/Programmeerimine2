@@ -44,18 +44,18 @@ Content-Type: application/json
 { "userName": "", "password": "" }
 
 ### A6. VIGA: päring ILMA tokenita -> 401 Unauthorized
-GET {{Host}}/api/Teams/list/1/10
+GET {{Host}}/api/Teams/list?page=1&pageSize=10
 
 ### A7. OK: sama päring tokeniga -> 200 (pane @token väärtus paika)
-GET {{Host}}/api/Teams/list/1/10
+GET {{Host}}/api/Teams/list?page=1&pageSize=10
 Authorization: Bearer {{token}}
 
 ### A8. VIGA: vigane token -> 401
-GET {{Host}}/api/Teams/list/1/10
+GET {{Host}}/api/Teams/list?page=1&pageSize=10
 Authorization: Bearer see.pole.token
 
 ### A9. OK: kasutajate list näitab ka isAdmin välja (admin = true, kasutaja = false)
-GET {{Host}}/api/Users/list/1/100
+GET {{Host}}/api/Users/list?page=1&pageSize=100
 Authorization: Bearer {{token}}
 
 ############################################################
@@ -153,15 +153,15 @@ Content-Type: application/json
 { "id": -1, "name": "X" }
 
 ### T6. VIGA: list page = 0, pageSize = 0
-GET {{Host}}/api/Teams/list/0/0
+GET {{Host}}/api/Teams/list?page=0&pageSize=0
 Authorization: Bearer {{token}}
 
 ### T7. VIGA: pageSize > 100
-GET {{Host}}/api/Teams/list/1/101
+GET {{Host}}/api/Teams/list?page=1&pageSize=101
 Authorization: Bearer {{token}}
 
 ### T8. OK: list
-GET {{Host}}/api/Teams/list/1/10
+GET {{Host}}/api/Teams/list?page=1&pageSize=10
 Authorization: Bearer {{token}}
 
 ############################################################
@@ -204,7 +204,7 @@ Content-Type: application/json
 { "id": 0, "date": "2026-12-02T18:00:00", "tournamentId": 1, "teamt1Id": 2, "team2Id": 1, "team1Score": 0, "team2Score": 0, "roundId": 2 }
 
 ### M6. VIGA: list ja get
-GET {{Host}}/api/Matches/list/0/0
+GET {{Host}}/api/Matches/list?page=0&pageSize=0
 Authorization: Bearer {{token}}
 
 ###

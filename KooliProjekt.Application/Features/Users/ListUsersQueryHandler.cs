@@ -16,7 +16,41 @@ namespace KooliProjekt.Application.Features.Users
         public async Task<OperationResult<PagedResult<UserItemDto>>> Handle(ListUsersQuery request, CancellationToken cancellationToken)
         {
             var result = new OperationResult<PagedResult<UserItemDto>>();
-            result.Value = await _dbContext.Users.AsNoTracking()
+            result.Value = PagedResult<UserItemDto>.Empty(request.PageSize);
+
+            // Kasutajanimi on andmebaasis kuni 50 märki
+            if (request.Username?.Trim().Length > 50)
+            {
+                return result;
+            }
+
+            var query = _dbContext.Users.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(request.Username))
+            {
+                var username = request.Username.Trim();
+                query = query.Where(x => x.username.Contains(username));
+            }
+
+            if (request.IsAdmin.HasValue)
+            {
+                var isAdmin = request.IsAdmin.Value;
+                query = query.Where(x => x.IsAdmin == isAdmin);
+            }
+
+            if (request.HasPredictions.HasValue)
+            {
+                if (request.HasPredictions.Value)
+                {
+                    query = query.Where(x => _dbContext.Predictions.Any(p => p.UserId == x.id));
+                }
+                else
+                {
+                    query = query.Where(x => !_dbContext.Predictions.Any(p => p.UserId == x.id));
+                }
+            }
+
+            result.Value = await query.AsNoTracking()
                 .OrderByDescending(x => x.id)
                 .Select(user => new UserItemDto
                 {

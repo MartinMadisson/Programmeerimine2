@@ -10,5 +10,12 @@ namespace KooliProjekt.Application.Features.Public
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
         public int? TournamentId { get; set; }
+        public int? TeamId { get; set; }
+        public int? RoundId { get; set; }
+
+        public System.DateTime? DateFrom { get; set; }
+        public System.DateTime? DateTo { get; set; }
+
+        public bool? IsPredicted { get; set; }
     }
 }

@@ -61,11 +61,11 @@ Content-Type: application/json
 GET {{Host}}/api/Public/MyProfile
 
 ### K2. VIGA: tavakasutaja ei pääse admini alale -> 403 Forbidden
-GET {{Host}}/api/Teams/list/1/10
+GET {{Host}}/api/Teams/list?page=1&pageSize=10
 Authorization: Bearer {{userToken}}
 
 ### K3. OK: admin pääseb admini alale -> 200
-GET {{Host}}/api/Teams/list/1/10
+GET {{Host}}/api/Teams/list?page=1&pageSize=10
 Authorization: Bearer {{adminToken}}
 
 ############################################################
@@ -187,7 +187,7 @@ Content-Type: application/json
 Authorization: Bearer {{userToken}}
 
 { "matchId": 1, "team1Score": 1, "team2Score": 0 }
-# NB: kui MatchId=1 on sinu baasis tulevane mäng, kasuta siin mõne vana mängu id-d (vaata admin: GET /api/Matches/list/1/10)
+# NB: kui MatchId=1 on sinu baasis tulevane mäng, kasuta siin mõne vana mängu id-d (vaata admin: GET /api/Matches/list?page=1&pageSize=10)
 
 ### E6. OK: minu ennustused (ainult minu omad, mitte admini oma)
 GET {{Host}}/api/Public/MyPredictions?page=1&pageSize=10

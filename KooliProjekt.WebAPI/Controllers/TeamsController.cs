@@ -20,17 +20,10 @@ namespace KooliProjekt.WebAPI.Controllers
             return Result(result);
         }
 
-        [HttpGet("list/{page:int}/{pageSize:int}")] 
-        public async Task<IActionResult> List(int page, int pageSize)
-        {
-            var result = await _mediator.Send(new ListTeamsQuery { Page = page, PageSize = pageSize });
-            return Result(result);
-        }
-
         [HttpGet("list")]
-        public async Task<IActionResult> ListDefault()
+        public async Task<IActionResult> List([FromQuery] ListTeamsQuery query)
         {
-            var result = await _mediator.Send(new ListTeamsQuery());
+            var result = await _mediator.Send(query);
             return Result(result);
         }
 
