@@ -1,25 +1,23 @@
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Tournaments
 {
     public class DeleteTournamentCommandHandler : IRequestHandler<DeleteTournamentCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public DeleteTournamentCommandHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly ITournamentRepository _tournamentRepository;
+        public DeleteTournamentCommandHandler(ITournamentRepository tournamentRepository) { _tournamentRepository = tournamentRepository; }
 
         public async Task<OperationResult> Handle(DeleteTournamentCommand request, CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            var item = await _dbContext.Tournaments.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            var item = await _tournamentRepository.GetByIdAsync(request.Id);
             if (item == null) return result.AddPropertyError("Id", "Tournament not found");
 
-            _dbContext.Tournaments.Remove(item);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _tournamentRepository.DeleteAsync(request.Id);
             return result;
         }
     }

@@ -1,29 +1,34 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 namespace KooliProjekt.Application.Features.Tournaments
 {
     public class ListTournamentsQueryHandler : IRequestHandler<ListTournamentsQuery, OperationResult<PagedResult<TournamentItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public ListTournamentsQueryHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly ITournamentRepository _tournamentRepository;
+        public ListTournamentsQueryHandler(ITournamentRepository tournamentRepository) { _tournamentRepository = tournamentRepository; }
         public async Task<OperationResult<PagedResult<TournamentItemDto>>> Handle(ListTournamentsQuery request, CancellationToken cancellationToken)
         {
             var result = new OperationResult<PagedResult<TournamentItemDto>>();
-            result.Value = await _dbContext.Tournaments.AsNoTracking()
-                .OrderByDescending(x => x.Id)
-                .Select(tournament => new TournamentItemDto
+            var tournaments = await _tournamentRepository.ListAsync(request.Page, request.PageSize);
+
+            result.Value = new PagedResult<TournamentItemDto>
+            {
+                CurrentPage = tournaments.CurrentPage,
+                PageCount = tournaments.PageCount,
+                PageSize = tournaments.PageSize,
+                RowCount = tournaments.RowCount,
+                Results = tournaments.Results.Select(tournament => new TournamentItemDto
                 {
                     Id = tournament.Id,
                     Name = tournament.Name
-                })
-                .GetPagedAsync(request.Page, request.PageSize);
+                }).ToList()
+            };
             return result;
         }
     }

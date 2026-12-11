@@ -1,17 +1,15 @@
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-using KooliProjekt.Application.Data.Football_prediction_MartinM;
 
 namespace KooliProjekt.Application.Features.Teams
 {
     public class SaveTeamCommandHandler : IRequestHandler<SaveTeamCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public SaveTeamCommandHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly ITeamRepository _teamRepository;
+        public SaveTeamCommandHandler(ITeamRepository teamRepository) { _teamRepository = teamRepository; }
 
         public async Task<OperationResult> Handle(SaveTeamCommand request, CancellationToken cancellationToken)
         {
@@ -21,16 +19,24 @@ namespace KooliProjekt.Application.Features.Teams
             if (request.Id == 0)
             {
                 item = new Team();
-                _dbContext.Teams.Add(item);
             }
             else
             {
-                item = await _dbContext.Teams.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+                item = await _teamRepository.GetByIdAsync(request.Id);
                 if (item == null) return result.AddPropertyError("Id", "Team not found");
             }
 
             item.Name = request.Name;
-            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (request.Id == 0)
+            {
+                await _teamRepository.AddAsync(item);
+            }
+            else
+            {
+                await _teamRepository.UpdateAsync(item);
+            }
+
             return result;
         }
     }

@@ -1,22 +1,20 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class ChangeUsernameCommandHandler : IRequestHandler<ChangeUsernameCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUserRepository _userRepository;
         private readonly IUserProvider _userProvider;
 
-        public ChangeUsernameCommandHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public ChangeUsernameCommandHandler(IUserRepository userRepository, IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _userRepository = userRepository;
             _userProvider = userProvider;
         }
 
@@ -31,24 +29,20 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var user = await _dbContext.Users
-                .Where(u => u.id == myId)
-                .FirstOrDefaultAsync(cancellationToken);
+            var user = await _userRepository.GetByIdAsync(myId);
             if (user == null)
             {
                 return result.AddError("User not found");
             }
 
             var newName = request.NewUsername.Trim();
-            var taken = await _dbContext.Users
-                .AnyAsync(u => u.id != myId && u.username.ToLower() == newName.ToLower(), cancellationToken);
-            if (taken)
+            if (await _userRepository.IsUsernameTakenAsync(newName, myId))
             {
                 return result.AddPropertyError("NewUsername", "This username is already taken.");
             }
 
             user.username = newName;
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _userRepository.UpdateAsync(user);
 
             return result;
         }

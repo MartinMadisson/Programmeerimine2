@@ -1,23 +1,25 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class CancelMyPredictionCommandHandler : IRequestHandler<CancelMyPredictionCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IPredictionRepository _predictionRepository;
+        private readonly IMatchRepository _matchRepository;
         private readonly IUserProvider _userProvider;
 
-        public CancelMyPredictionCommandHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public CancelMyPredictionCommandHandler(IPredictionRepository predictionRepository,
+            IMatchRepository matchRepository,
+            IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _predictionRepository = predictionRepository;
+            _matchRepository = matchRepository;
             _userProvider = userProvider;
         }
 
@@ -32,25 +34,19 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var prediction = await _dbContext.Predictions
-                .Where(p => p.Id == request.PredictionId && p.UserId == myId)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (prediction == null)
+            var prediction = await _predictionRepository.GetByIdAsync(request.PredictionId);
+            if (prediction == null || prediction.UserId != myId)
             {
                 return result.AddPropertyError("PredictionId", "Prediction not found.");
             }
 
-            var match = await _dbContext.Matches
-                .AsNoTracking()
-                .Where(m => m.Id == prediction.MatchId)
-                .FirstOrDefaultAsync(cancellationToken);
+            var match = await _matchRepository.GetByIdAsync(prediction.MatchId);
             if (match == null || match.Date <= DateTime.Now)
             {
                 return result.AddPropertyError("PredictionId", "The match has already started, the prediction can no longer be cancelled.");
             }
 
-            _dbContext.Predictions.Remove(prediction);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _predictionRepository.DeleteAsync(prediction.Id);
 
             return result;
         }

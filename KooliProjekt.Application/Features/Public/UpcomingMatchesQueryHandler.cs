@@ -1,8 +1,6 @@
-using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
@@ -12,12 +10,12 @@ namespace KooliProjekt.Application.Features.Public
 {
     public class UpcomingMatchesQueryHandler : IRequestHandler<UpcomingMatchesQuery, OperationResult<PagedResult<PublicMatchDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IUserProvider _userProvider;
 
-        public UpcomingMatchesQueryHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public UpcomingMatchesQueryHandler(IUnitOfWork unitOfWork, IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _userProvider = userProvider;
         }
 
@@ -32,18 +30,17 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var now = DateTime.Now;
-            var matches = _dbContext.Matches.Where(m => m.Date > now);
-            if (request.TournamentId != null)
-            {
-                var tournamentId = request.TournamentId.Value;
-                matches = matches.Where(m => m.TournamentId == tournamentId);
-            }
+            var matches = await _unitOfWork.MatchRepository.ListUpcomingAsync(request.TournamentId, request.Page, request.PageSize);
 
             // Mängud on avalikud andmed, ennustuse väljad täidetakse ainult SELLE kasutaja andmetega
-            result.Value = await PublicQueries.MatchesFor(_dbContext, matches, myId)
-                .OrderBy(m => m.Date)
-                .GetPagedAsync(request.Page, request.PageSize);
+            result.Value = new PagedResult<PublicMatchDto>
+            {
+                CurrentPage = matches.CurrentPage,
+                PageCount = matches.PageCount,
+                PageSize = matches.PageSize,
+                RowCount = matches.RowCount,
+                Results = await PublicQueries.MatchesFor(_unitOfWork, matches.Results, myId)
+            };
 
             return result;
         }

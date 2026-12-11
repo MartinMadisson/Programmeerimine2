@@ -1,21 +1,20 @@
 using System.Threading;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Authentication;
-using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Data.Football_prediction_MartinM;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class RegisterCommandHandler : IRequestHandler<RegisterCommand, OperationResult<int?>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUserRepository _userRepository;
 
-        public RegisterCommandHandler(ApplicationDbContext dbContext)
+        public RegisterCommandHandler(IUserRepository userRepository)
         {
-            _dbContext = dbContext;
+            _userRepository = userRepository;
         }
 
         public async Task<OperationResult<int?>> Handle(RegisterCommand request, CancellationToken cancellationToken)
@@ -23,9 +22,7 @@ namespace KooliProjekt.Application.Features.Public
             var result = new OperationResult<int?>();
 
             var name = request.Username.Trim();
-            var taken = await _dbContext.Users
-                .AnyAsync(u => u.username.ToLower() == name.ToLower(), cancellationToken);
-            if (taken)
+            if (await _userRepository.IsUsernameTakenAsync(name))
             {
                 return result.AddPropertyError("Username", "This username is already taken.");
             }
@@ -37,8 +34,7 @@ namespace KooliProjekt.Application.Features.Public
                 IsAdmin = false   // registreerija ei saa ennast adminiks teha
             };
 
-            _dbContext.Users.Add(user);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _userRepository.AddAsync(user);
 
             result.Value = user.id;
             return result;

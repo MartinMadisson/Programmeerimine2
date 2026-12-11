@@ -1,22 +1,25 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class MyProfileQueryHandler : IRequestHandler<MyProfileQuery, OperationResult<PublicProfileDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUserRepository _userRepository;
+        private readonly IPredictionRepository _predictionRepository;
         private readonly IUserProvider _userProvider;
 
-        public MyProfileQueryHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public MyProfileQueryHandler(IUserRepository userRepository,
+            IPredictionRepository predictionRepository,
+            IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _userRepository = userRepository;
+            _predictionRepository = predictionRepository;
             _userProvider = userProvider;
         }
 
@@ -31,24 +34,21 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var user = await _dbContext.Users
-                .AsNoTracking()
-                .Where(u => u.id == myId)
-                .FirstOrDefaultAsync(cancellationToken);
+            var user = await _userRepository.GetByIdAsync(myId);
             if (user == null)
             {
                 return result;
             }
 
-            var predictions = _dbContext.Predictions.Where(p => p.UserId == myId);
+            var predictions = await _predictionRepository.ListByUserAsync(myId);
 
             result.Value = new PublicProfileDto
             {
                 Id = user.id,
                 Username = user.username,
                 IsAdmin = user.IsAdmin,
-                PredictionsCount = await predictions.CountAsync(cancellationToken),
-                TotalPoints = await predictions.SumAsync(p => p.Points, cancellationToken)
+                PredictionsCount = predictions.Count,
+                TotalPoints = predictions.Sum(p => p.Points)
             };
 
             return result;

@@ -5,10 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Authentication;
 using KooliProjekt.Application.Authentication.Jwt;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Authentication
 {
@@ -16,12 +15,12 @@ namespace KooliProjekt.Application.Features.Authentication
     {
         private const string InvalidCredentialsError = "Invalid username or password.";
 
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUserRepository _userRepository;
         private readonly JwtTokenBuilder _tokenBuilder;
 
-        public AuthenticateCommandHandler(ApplicationDbContext dbContext, JwtTokenBuilder tokenBuilder)
+        public AuthenticateCommandHandler(IUserRepository userRepository, JwtTokenBuilder tokenBuilder)
         {
-            _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+            _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
             _tokenBuilder = tokenBuilder ?? throw new ArgumentNullException(nameof(tokenBuilder));
         }
 
@@ -34,9 +33,7 @@ namespace KooliProjekt.Application.Features.Authentication
 
             var response = new OperationResult<string>();
 
-            var user = await _dbContext
-                .Users
-                .FirstOrDefaultAsync(u => u.username == request.UserName, cancellationToken);
+            var user = await _userRepository.GetByUsernameAsync(request.UserName);
 
             // Sama veateade nii vale kasutajanime kui vale parooli korral
             if (user == null || !PasswordHelper.Verify(request.Password, user.password))

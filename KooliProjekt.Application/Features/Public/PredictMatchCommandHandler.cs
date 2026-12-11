@@ -1,24 +1,26 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Data.Football_prediction_MartinM;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class PredictMatchCommandHandler : IRequestHandler<PredictMatchCommand, OperationResult<int?>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IPredictionRepository _predictionRepository;
+        private readonly IMatchRepository _matchRepository;
         private readonly IUserProvider _userProvider;
 
-        public PredictMatchCommandHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public PredictMatchCommandHandler(IPredictionRepository predictionRepository,
+            IMatchRepository matchRepository,
+            IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _predictionRepository = predictionRepository;
+            _matchRepository = matchRepository;
             _userProvider = userProvider;
         }
 
@@ -33,10 +35,7 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var match = await _dbContext.Matches
-                .AsNoTracking()
-                .Where(m => m.Id == request.MatchId)
-                .FirstOrDefaultAsync(cancellationToken);
+            var match = await _matchRepository.GetByIdAsync(request.MatchId);
             if (match == null)
             {
                 return result.AddPropertyError("MatchId", "Match not found.");
@@ -49,9 +48,7 @@ namespace KooliProjekt.Application.Features.Public
             }
 
             // Tingimus: ühele mängule üks ennustus kasutaja kohta
-            var alreadyPredicted = await _dbContext.Predictions
-                .AnyAsync(p => p.MatchId == request.MatchId && p.UserId == myId, cancellationToken);
-            if (alreadyPredicted)
+            if (await _predictionRepository.HasPredictionAsync(myId, request.MatchId))
             {
                 return result.AddPropertyError("MatchId", "You have already predicted this match. Use ChangeMyPrediction to change it.");
             }
@@ -65,8 +62,7 @@ namespace KooliProjekt.Application.Features.Public
                 Points = 0
             };
 
-            _dbContext.Predictions.Add(prediction);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _predictionRepository.AddAsync(prediction);
 
             result.Value = prediction.Id;
             return result;

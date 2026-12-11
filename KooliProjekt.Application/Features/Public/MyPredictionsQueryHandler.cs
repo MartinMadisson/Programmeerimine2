@@ -1,8 +1,6 @@
-using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
@@ -12,12 +10,12 @@ namespace KooliProjekt.Application.Features.Public
 {
     public class MyPredictionsQueryHandler : IRequestHandler<MyPredictionsQuery, OperationResult<PagedResult<PublicPredictionDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IUserProvider _userProvider;
 
-        public MyPredictionsQueryHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public MyPredictionsQueryHandler(IUnitOfWork unitOfWork, IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _userProvider = userProvider;
         }
 
@@ -32,15 +30,17 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var now = DateTime.Now;
+            // Ainult SELLE kasutaja ennustused mängudele, mis pole veel alanud
+            var predictions = await _unitOfWork.PredictionRepository.ListUpcomingByUserAsync(myId, request.Page, request.PageSize);
 
-            // Ainult SELLE kasutaja ennustused
-            var mine = _dbContext.Predictions.Where(p => p.UserId == myId);
-
-            result.Value = await PublicQueries.PredictionsWithMatch(_dbContext, mine)
-                .Where(p => p.MatchDate > now)
-                .OrderBy(p => p.MatchDate)
-                .GetPagedAsync(request.Page, request.PageSize);
+            result.Value = new PagedResult<PublicPredictionDto>
+            {
+                CurrentPage = predictions.CurrentPage,
+                PageCount = predictions.PageCount,
+                PageSize = predictions.PageSize,
+                RowCount = predictions.RowCount,
+                Results = await PublicQueries.PredictionsWithMatch(_unitOfWork, predictions.Results)
+            };
 
             return result;
         }

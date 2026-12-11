@@ -1,24 +1,29 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 namespace KooliProjekt.Application.Features.Predictions
 {
     public class ListPredictionsQueryHandler : IRequestHandler<ListPredictionsQuery, OperationResult<PagedResult<PredictionItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public ListPredictionsQueryHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly IPredictionRepository _predictionRepository;
+        public ListPredictionsQueryHandler(IPredictionRepository predictionRepository) { _predictionRepository = predictionRepository; }
         public async Task<OperationResult<PagedResult<PredictionItemDto>>> Handle(ListPredictionsQuery request, CancellationToken cancellationToken)
         {
             var result = new OperationResult<PagedResult<PredictionItemDto>>();
-            result.Value = await _dbContext.Predictions.AsNoTracking()
-                .OrderByDescending(x => x.Id)
-                .Select(prediction => new PredictionItemDto
+            var predictions = await _predictionRepository.ListAsync(request.Page, request.PageSize);
+
+            result.Value = new PagedResult<PredictionItemDto>
+            {
+                CurrentPage = predictions.CurrentPage,
+                PageCount = predictions.PageCount,
+                PageSize = predictions.PageSize,
+                RowCount = predictions.RowCount,
+                Results = predictions.Results.Select(prediction => new PredictionItemDto
                 {
                     Id = prediction.Id,
                     Team1Score = prediction.Team1Score,
@@ -26,8 +31,8 @@ namespace KooliProjekt.Application.Features.Predictions
                     Points = prediction.Points,
                     MatchId = prediction.MatchId,
                     UserId = prediction.UserId
-                })
-                .GetPagedAsync(request.Page, request.PageSize);
+                }).ToList()
+            };
             return result;
         }
     }

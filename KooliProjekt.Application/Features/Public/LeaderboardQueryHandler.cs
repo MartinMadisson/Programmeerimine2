@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
@@ -11,12 +11,16 @@ namespace KooliProjekt.Application.Features.Public
 {
     public class LeaderboardQueryHandler : IRequestHandler<LeaderboardQuery, OperationResult<PagedResult<PublicLeaderboardItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IScoreboardRepository _scoreboardRepository;
+        private readonly IUserRepository _userRepository;
         private readonly IUserProvider _userProvider;
 
-        public LeaderboardQueryHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public LeaderboardQueryHandler(IScoreboardRepository scoreboardRepository,
+            IUserRepository userRepository,
+            IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _scoreboardRepository = scoreboardRepository;
+            _userRepository = userRepository;
             _userProvider = userProvider;
         }
 
@@ -31,20 +35,24 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var tournamentId = request.TournamentId;
+            var scoreboards = await _scoreboardRepository.ListByTournamentAsync(request.TournamentId, request.Page, request.PageSize);
 
-            var query = from s in _dbContext.Scoreboards
-                        join u in _dbContext.Users on s.UserId equals u.id
-                        where s.TournamentId == tournamentId
-                        orderby s.Score descending, u.username
-                        select new PublicLeaderboardItemDto
-                        {
-                            Username = u.username,
-                            Score = s.Score,
-                            IsMe = u.id == myId
-                        };
+            var userIds = scoreboards.Results.Select(s => s.UserId).Distinct().ToList();
+            var users = (await _userRepository.GetByIdsAsync(userIds)).ToDictionary(u => u.id);
 
-            var page = await query.GetPagedAsync(request.Page, request.PageSize);
+            var page = new PagedResult<PublicLeaderboardItemDto>
+            {
+                CurrentPage = scoreboards.CurrentPage,
+                PageCount = scoreboards.PageCount,
+                PageSize = scoreboards.PageSize,
+                RowCount = scoreboards.RowCount,
+                Results = scoreboards.Results.Select(s => new PublicLeaderboardItemDto
+                {
+                    Username = users.ContainsKey(s.UserId) ? users[s.UserId].username : null,
+                    Score = s.Score,
+                    IsMe = s.UserId == myId
+                }).ToList()
+            };
 
             // Koht edetabelis (arvutatakse lehe numbri järgi)
             var rank = (page.CurrentPage - 1) * page.PageSize;

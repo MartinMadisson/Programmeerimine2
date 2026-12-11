@@ -1,22 +1,23 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Football_prediction_MartinM;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Public
 {
     public class MatchDetailsQueryHandler : IRequestHandler<MatchDetailsQuery, OperationResult<PublicMatchDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IUserProvider _userProvider;
 
-        public MatchDetailsQueryHandler(ApplicationDbContext dbContext, IUserProvider userProvider)
+        public MatchDetailsQueryHandler(IUnitOfWork unitOfWork, IUserProvider userProvider)
         {
-            _dbContext = dbContext;
+            _unitOfWork = unitOfWork;
             _userProvider = userProvider;
         }
 
@@ -31,11 +32,14 @@ namespace KooliProjekt.Application.Features.Public
             }
             var myId = userId.Value;
 
-            var matchId = request.Id;
-            var matches = _dbContext.Matches.Where(m => m.Id == matchId);
+            var match = await _unitOfWork.MatchRepository.GetByIdAsync(request.Id);
+            if (match == null)
+            {
+                return result;
+            }
 
-            result.Value = await PublicQueries.MatchesFor(_dbContext, matches, myId)
-                .FirstOrDefaultAsync(cancellationToken);
+            var matches = await PublicQueries.MatchesFor(_unitOfWork, new List<Match> { match }, myId);
+            result.Value = matches.FirstOrDefault();
 
             return result;
         }

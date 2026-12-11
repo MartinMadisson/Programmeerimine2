@@ -4,6 +4,7 @@ using FluentValidation;
 using KooliProjekt.Application.Authentication.Jwt;
 using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Files;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -71,6 +72,15 @@ namespace KooliProjekt.WebAPI
             builder.Services.AddHttpContextAccessor();   // vajalik WebUserProvider'ile (ülesanne 9)
             builder.Services.AddScoped<IUserProvider, WebUserProvider>();
             builder.Services.AddAuthorization();
+
+            builder.Services.AddScoped<IMatchRepository, MatchRepository>();
+            builder.Services.AddScoped<IPlayerRepository, PlayerRepository>();
+            builder.Services.AddScoped<IPredictionRepository, PredictionRepository>();
+            builder.Services.AddScoped<IScoreboardRepository, ScoreboardRepository>();
+            builder.Services.AddScoped<ITeamRepository, TeamRepository>();
+            builder.Services.AddScoped<ITournamentRepository, TournamentRepository>();
+            builder.Services.AddScoped<IUserRepository, UserRepository>();
+            builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             var filesRoot = builder.Configuration["FilesRoot"]
                 ?? throw new InvalidOperationException("FilesRoot is not configured in appsettings.json");

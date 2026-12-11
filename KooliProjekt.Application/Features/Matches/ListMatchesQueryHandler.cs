@@ -1,24 +1,29 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.Dto;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 namespace KooliProjekt.Application.Features.Matches
 {
     public class ListMatchesQueryHandler : IRequestHandler<ListMatchesQuery, OperationResult<PagedResult<MatchItemDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public ListMatchesQueryHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly IMatchRepository _matchRepository;
+        public ListMatchesQueryHandler(IMatchRepository matchRepository) { _matchRepository = matchRepository; }
         public async Task<OperationResult<PagedResult<MatchItemDto>>> Handle(ListMatchesQuery request, CancellationToken cancellationToken)
         {
             var result = new OperationResult<PagedResult<MatchItemDto>>();
-            result.Value = await _dbContext.Matches.AsNoTracking()
-                .OrderByDescending(x => x.Id)
-                .Select(match => new MatchItemDto
+            var matches = await _matchRepository.ListAsync(request.Page, request.PageSize);
+
+            result.Value = new PagedResult<MatchItemDto>
+            {
+                CurrentPage = matches.CurrentPage,
+                PageCount = matches.PageCount,
+                PageSize = matches.PageSize,
+                RowCount = matches.RowCount,
+                Results = matches.Results.Select(match => new MatchItemDto
                 {
                     Id = match.Id,
                     Date = match.Date,
@@ -28,8 +33,8 @@ namespace KooliProjekt.Application.Features.Matches
                     Team1Score = match.Team1Score,
                     Team2Score = match.Team2Score,
                     RoundId = match.RoundId
-                })
-                .GetPagedAsync(request.Page, request.PageSize);
+                }).ToList()
+            };
             return result;
         }
     }
